@@ -43,7 +43,7 @@ function XTeamLogo({ titleText = "X TEAM BMI CHECK" }) {
 
 function BmiGauge({ bmiValue }) {
   const cx = 140;
-  const cy = 22;
+  const cy = 120;
   const r = 96;
   const strokeWidth = 22;
 
@@ -74,31 +74,28 @@ function BmiGauge({ bmiValue }) {
     ].join(" ");
   };
 
-  // Map BMI value to angle (in degrees: 0° = right/low BMI, 180° = left/high BMI)
+  // Top semicircle arch (180° = Left/low BMI -> 270° = Top -> 360° = Right/high BMI)
   // Segments:
-  // Blue (Kurang < 18.5): 0° .. 43°
-  // Green (Normal 18.5 - 24.9): 45° .. 103°
-  // Orange (Berlebih 25.0 - 29.9): 105° .. 148°
-  // Red (Obesitas >= 30.0): 150° .. 180°
+  // Blue (Kurang < 18.5): 180° .. 217°
+  // Green (Normal 18.5 - 24.9): 219° .. 277°
+  // Orange (Berlebih 25.0 - 29.9): 279° .. 322°
+  // Red (Obesitas >= 30.0): 324° .. 360°
   const numericBmi = Number(bmiValue) || 22.9;
-  let needleAngle = 84.5;
+  let needleAngle = 258;
 
   if (numericBmi < 18.5) {
     const clamped = Math.max(12, Math.min(18.4, numericBmi));
-    needleAngle = 6 + ((clamped - 12) / (18.4 - 12)) * 35;
+    needleAngle = 184 + ((clamped - 12) / (18.4 - 12)) * 31;
   } else if (numericBmi < 25) {
-    needleAngle = 47 + ((numericBmi - 18.5) / (24.9 - 18.5)) * 54;
+    needleAngle = 221 + ((numericBmi - 18.5) / (24.9 - 18.5)) * 54;
   } else if (numericBmi < 30) {
-    needleAngle = 107 + ((numericBmi - 25.0) / (29.9 - 25.0)) * 39;
+    needleAngle = 281 + ((numericBmi - 25.0) / (29.9 - 25.0)) * 39;
   } else {
     const clamped = Math.min(40, numericBmi);
-    needleAngle = 152 + ((clamped - 30.0) / 10.0) * 24;
+    needleAngle = 326 + ((clamped - 30.0) / 10.0) * 30;
   }
 
-  const outerRadius = r + strokeWidth / 2;
-  const innerNeedleRadius = r - 44;
-  const pivotPoint = polarToCartesian(cx, cy, outerRadius - 2, needleAngle);
-  const tipPoint = polarToCartesian(cx, cy, innerNeedleRadius, needleAngle);
+  const tipPoint = polarToCartesian(cx, cy, r - 18, needleAngle);
 
   return (
     <div className="gauge-wrapper">
@@ -118,78 +115,78 @@ function BmiGauge({ bmiValue }) {
           </filter>
         </defs>
 
-        {/* Top dark end-caps */}
+        {/* Bottom dark end-caps */}
         <path
-          d={describeArc(cx, cy, r, 180, 189)}
+          d={describeArc(cx, cy, r, 171, 180)}
           fill="none"
           stroke="#252525"
           strokeWidth={strokeWidth}
           strokeLinecap="butt"
         />
         <path
-          d={describeArc(cx, cy, r, -9, 0)}
+          d={describeArc(cx, cy, r, 0, 9)}
           fill="none"
           stroke="#252525"
           strokeWidth={strokeWidth}
           strokeLinecap="butt"
         />
 
-        {/* 1. Red segment (Left - Obesitas) */}
+        {/* 1. Blue segment (Left - Kurang) */}
         <path
-          d={describeArc(cx, cy, r, 150, 180)}
-          fill="none"
-          stroke="#EF4444"
-          strokeWidth={strokeWidth}
-          strokeLinecap="butt"
-        />
-
-        {/* 2. Orange segment (Bottom-left - Berlebih) */}
-        <path
-          d={describeArc(cx, cy, r, 104.5, 148)}
-          fill="none"
-          stroke="#F59E0B"
-          strokeWidth={strokeWidth}
-          strokeLinecap="butt"
-        />
-
-        {/* 3. Green segment (Bottom-right - Normal) */}
-        <path
-          d={describeArc(cx, cy, r, 45, 102.5)}
-          fill="none"
-          stroke="#10B981"
-          strokeWidth={strokeWidth}
-          strokeLinecap="butt"
-        />
-
-        {/* 4. Blue segment (Right - Kurang) */}
-        <path
-          d={describeArc(cx, cy, r, 0, 43)}
+          d={describeArc(cx, cy, r, 180, 217)}
           fill="none"
           stroke="#3B82F6"
           strokeWidth={strokeWidth}
           strokeLinecap="butt"
         />
 
-        {/* Outer indicator circle on arc edge */}
-        <circle
-          cx={pivotPoint.x}
-          cy={pivotPoint.y}
-          r="8.5"
-          fill="#FFFFFF"
-          stroke="#141414"
-          strokeWidth="2.5"
+        {/* 2. Green segment (Top-left - Normal) */}
+        <path
+          d={describeArc(cx, cy, r, 219, 277)}
+          fill="none"
+          stroke="#10B981"
+          strokeWidth={strokeWidth}
+          strokeLinecap="butt"
         />
 
-        {/* Glowing yellow needle pointing inward */}
+        {/* 3. Orange segment (Top-right - Berlebih) */}
+        <path
+          d={describeArc(cx, cy, r, 279, 322)}
+          fill="none"
+          stroke="#F59E0B"
+          strokeWidth={strokeWidth}
+          strokeLinecap="butt"
+        />
+
+        {/* 4. Red segment (Right - Obesitas) */}
+        <path
+          d={describeArc(cx, cy, r, 324, 360)}
+          fill="none"
+          stroke="#EF4444"
+          strokeWidth={strokeWidth}
+          strokeLinecap="butt"
+        />
+
+        {/* Glowing yellow needle pointing outward from bottom center pivot to arc */}
         <line
-          x1={pivotPoint.x}
-          y1={pivotPoint.y}
+          x1={cx}
+          y1={cy}
           x2={tipPoint.x}
           y2={tipPoint.y}
           stroke="#FFD000"
           strokeWidth="3.8"
           strokeLinecap="round"
           filter="url(#needleGlow)"
+        />
+
+        {/* Center pivot circle */}
+        <circle
+          cx={cx}
+          cy={cy}
+          r="8.5"
+          fill="#FFFFFF"
+          stroke="#141414"
+          strokeWidth="2.5"
         />
       </svg>
     </div>
