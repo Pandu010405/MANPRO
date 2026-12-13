@@ -1,5 +1,8 @@
 import { useState } from "react";
 import avatarImg from "./assets/avatar.png";
+import BerandaPage from "./components/BerandaPage";
+import PemantauanPage from "./components/PemantauanPage";
+import PanduanPage from "./components/PanduanPage";
 import "./App.css";
 
 function XTeamLogo({ titleText = "X TEAM BMI CHECK" }) {
@@ -81,7 +84,7 @@ function BmiGauge({ bmiValue }) {
   // Orange (Berlebih 25.0 - 29.9): 279° .. 322°
   // Red (Obesitas >= 30.0): 324° .. 360°
   const numericBmi = Number(bmiValue) || 22.9;
-  let needleAngle = 258;
+  let needleAngle;
 
   if (numericBmi < 18.5) {
     const clamped = Math.max(12, Math.min(18.4, numericBmi));
@@ -193,8 +196,50 @@ function BmiGauge({ bmiValue }) {
   );
 }
 
+const computeBiometricMetrics = (weightKg, heightCm, ageYears, selectedGender) => {
+  const hM = heightCm / 100;
+  const rawBmi = weightKg / (hM * hM);
+  const bmi = Number(rawBmi.toFixed(1));
+  const formatted = bmi.toFixed(1).replace(".", ",");
+
+  let category;
+  if (bmi < 18.5) {
+    category = "Kurang";
+  } else if (bmi < 25) {
+    category = "Normal";
+  } else if (bmi < 30) {
+    category = "Berlebih";
+  } else {
+    category = "Obesitas";
+  }
+
+  const sexFactor = selectedGender === "Pria" ? 1 : 0;
+  const rawBodyFat = 1.2 * bmi + 0.23 * ageYears - 10.8 * sexFactor - 5.4;
+  const bodyFat = Math.max(3.0, Number(rawBodyFat.toFixed(1)));
+
+  const heightInches = heightCm / 2.54;
+  const devineBase = selectedGender === "Pria" ? 50 : 45.5;
+  const idealWeight = Number(
+    Math.max(35, devineBase + 2.3 * (heightInches - 60)).toFixed(1)
+  );
+
+  const bmrOffset = selectedGender === "Pria" ? 5 : -161;
+  const bmr = Math.round(10 * weightKg + 6.25 * heightCm - 5 * ageYears + bmrOffset);
+
+  return {
+    value: bmi,
+    formatted,
+    category,
+    bodyFat: bodyFat.toFixed(1).replace(".", ","),
+    idealWeight: idealWeight.toFixed(1).replace(".", ","),
+    bmr: bmr.toLocaleString("id-ID"),
+    gender: selectedGender,
+    age: ageYears,
+  };
+};
+
 function App() {
-  const [activeMenu, setActiveMenu] = useState("Kalkulator IMT");
+  const [activeMenu, setActiveMenu] = useState("Beranda");
 
   // Default biometric parameters matching Home.png
   const [height, setHeight] = useState("175");
@@ -202,22 +247,70 @@ function App() {
   const [age, setAge] = useState("28");
   const [gender, setGender] = useState("Pria");
 
-  const [bmiResult, setBmiResult] = useState({
-    value: 22.9,
-    formatted: "22,9",
-    category: "Normal",
-  });
+  const [bmiResult, setBmiResult] = useState(() =>
+    computeBiometricMetrics(70, 175, 28, "Pria")
+  );
 
   const [savedMeasurements, setSavedMeasurements] = useState([
     {
-      id: 1,
-      date: "2025-05-14",
+      id: 5,
+      date: "2025-02-10",
+      time: "08:15 WIB",
       height: 175,
-      weight: 70,
+      weight: 68.5,
       age: 28,
       gender: "Pria",
-      bmi: "22,9",
-      category: "Normal",
+      bmi: "22.4",
+      category: "Normal / Ideal",
+      session: "Sebelum Olahraga",
+    },
+    {
+      id: 4,
+      date: "2025-02-03",
+      time: "19:40 WIB",
+      height: 175,
+      weight: 69.4,
+      age: 28,
+      gender: "Pria",
+      bmi: "22.7",
+      category: "Normal / Ideal",
+      session: "Sesudah Olahraga",
+    },
+    {
+      id: 3,
+      date: "2025-01-27",
+      time: "07:50 WIB",
+      height: 175,
+      weight: 70.1,
+      age: 28,
+      gender: "Pria",
+      bmi: "22.9",
+      category: "Normal / Ideal",
+      session: "Sebelum Olahraga",
+    },
+    {
+      id: 2,
+      date: "2025-01-20",
+      time: "08:05 WIB",
+      height: 175,
+      weight: 71.0,
+      age: 28,
+      gender: "Pria",
+      bmi: "23.2",
+      category: "Kelebihan Berat",
+      session: "Sebelum Olahraga",
+    },
+    {
+      id: 1,
+      date: "2025-01-13",
+      time: "09:10 WIB",
+      height: 175,
+      weight: 72.0,
+      age: 28,
+      gender: "Pria",
+      bmi: "23.5",
+      category: "Kelebihan Berat",
+      session: "Sesi Pertama Gym",
     },
   ]);
 
@@ -231,35 +324,40 @@ function App() {
     "Edukasi",
   ];
 
-  const getCategoryMeta = (category) => {
+  const getCategoryMeta = (category, selectedGender) => {
+    const isMale = selectedGender === "Pria";
     switch (category) {
       case "Kurang":
         return {
           badgeClass: "status-pill--blue",
           dotColor: "#3B82F6",
-          description:
-            "Indeks massa tubuh Anda berada di bawah rentang ideal. Tingkatkan asupan nutrisi padat kalori dan latihan beban terukur.",
+          description: isMale
+            ? "IMT berada di bawah rentang ideal pria. Fokus pada surplus kalori berprotein tinggi dan latihan kekuatan hipertrofi."
+            : "IMT berada di bawah rentang ideal wanita. Tingkatkan asupan nutrisi seimbang dan latihan beban ringan terstruktur.",
         };
       case "Normal":
         return {
           badgeClass: "status-pill--green",
           dotColor: "#10B981",
-          description:
-            "Indeks massa tubuh Anda berada dalam rentang ideal dan sehat untuk atlet maupun aktivitas fisik harian.",
+          description: isMale
+            ? "IMT berada dalam rentang ideal pria untuk menjaga massa otot, stamina atletik, dan kebugaran harian."
+            : "IMT berada dalam rentang ideal wanita dengan proporsi komposisi tubuh sehat untuk aktivitas fisik harian.",
         };
       case "Berlebih":
         return {
           badgeClass: "status-pill--orange",
           dotColor: "#F59E0B",
-          description:
-            "Indeks massa tubuh Anda berada sedikit di atas rentang ideal. Kombinasikan latihan kardio dan defisit kalori terarah.",
+          description: isMale
+            ? "IMT sedikit di atas rentang ideal pria. Kombinasikan latihan beban dan kardio untuk menurunkan lemak tubuh."
+            : "IMT sedikit di atas rentang ideal wanita. Terapkan defisit kalori ringan dan latihan kardio serta pengencangan otot.",
         };
       case "Obesitas":
         return {
           badgeClass: "status-pill--red",
           dotColor: "#EF4444",
-          description:
-            "Indeks massa tubuh Anda berada pada kategori obesitas. Disarankan berkonsultasi dengan pelatih dan tenaga medis profesional.",
+          description: isMale
+            ? "IMT pria berada pada kategori obesitas. Disarankan program penurunan berat bertahap bersama pelatih dan tenaga medis."
+            : "IMT wanita berada pada kategori obesitas. Disarankan program kebugaran berdampak rendah dan konsultasi tenaga medis.",
         };
       default:
         return {
@@ -275,10 +373,10 @@ function App() {
     if (e) e.preventDefault();
 
     const w = Number(weight);
-    const h = Number(height) / 100;
+    const hCm = Number(height);
     const a = Number(age);
 
-    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+    if (!Number.isFinite(w) || !Number.isFinite(hCm) || w <= 0 || hCm <= 0) {
       alert("Masukkan tinggi dan berat badan yang valid.");
       return;
     }
@@ -288,26 +386,17 @@ function App() {
       return;
     }
 
-    const raw = w / (h * h);
-    const rounded = Number(raw.toFixed(1));
-    const formatted = rounded.toFixed(1).replace(".", ",");
+    setBmiResult(computeBiometricMetrics(w, hCm, a, gender));
+  };
 
-    let category = "Normal";
-    if (rounded < 18.5) {
-      category = "Kurang";
-    } else if (rounded < 25) {
-      category = "Normal";
-    } else if (rounded < 30) {
-      category = "Berlebih";
-    } else {
-      category = "Obesitas";
+  const handleGenderChange = (nextGender) => {
+    setGender(nextGender);
+    const w = Number(weight);
+    const hCm = Number(height);
+    const a = Number(age);
+    if (w > 0 && hCm > 0 && a >= 1) {
+      setBmiResult(computeBiometricMetrics(w, hCm, a, nextGender));
     }
-
-    setBmiResult({
-      value: rounded,
-      formatted,
-      category,
-    });
   };
 
   const handleSaveToHistory = () => {
@@ -327,7 +416,7 @@ function App() {
     setTimeout(() => setSaveNotice(false), 2500);
   };
 
-  const currentMeta = getCategoryMeta(bmiResult.category);
+  const currentMeta = getCategoryMeta(bmiResult.category, bmiResult.gender);
   const latestMeasurement = savedMeasurements[0];
 
   return (
@@ -375,7 +464,13 @@ function App() {
       </header>
 
       {/* ================= MAIN CONTENT ================= */}
-      <main className="main-container">
+      <main
+        className={
+          activeMenu === "Kalkulator IMT" || activeMenu === "Edukasi"
+            ? "main-container"
+            : "page-main-full"
+        }
+      >
         {activeMenu === "Kalkulator IMT" && (
           <>
             {/* HERO TITLE */}
@@ -489,7 +584,7 @@ function App() {
                         className={`gender-option ${
                           gender === "Pria" ? "active" : ""
                         }`}
-                        onClick={() => setGender("Pria")}
+                        onClick={() => handleGenderChange("Pria")}
                       >
                         <span className="gender-symbol male-symbol">♂</span>
                         <span>Pria</span>
@@ -500,7 +595,7 @@ function App() {
                         className={`gender-option ${
                           gender === "Wanita" ? "active" : ""
                         }`}
-                        onClick={() => setGender("Wanita")}
+                        onClick={() => handleGenderChange("Wanita")}
                       >
                         <span className="gender-symbol female-symbol">♀</span>
                         <span>Wanita</span>
@@ -568,9 +663,34 @@ function App() {
                     />
                     <span>{bmiResult.category}</span>
                   </div>
+                  <span className="result-profile-tag">
+                    {bmiResult.gender} · {bmiResult.age} thn
+                  </span>
                 </div>
 
                 <p className="bmi-description">{currentMeta.description}</p>
+
+                {/* GENDER & AGE SPECIFIC METRICS */}
+                <div className="biometric-metrics-strip">
+                  <div className="metric-pill-box">
+                    <span className="metric-pill-label">Lemak Tubuh</span>
+                    <strong className="metric-pill-value">
+                      {bmiResult.bodyFat}%
+                    </strong>
+                  </div>
+                  <div className="metric-pill-box">
+                    <span className="metric-pill-label">Berat Ideal</span>
+                    <strong className="metric-pill-value">
+                      {bmiResult.idealWeight} kg
+                    </strong>
+                  </div>
+                  <div className="metric-pill-box">
+                    <span className="metric-pill-label">Kalori Basal</span>
+                    <strong className="metric-pill-value">
+                      {bmiResult.bmr} kkal
+                    </strong>
+                  </div>
+                </div>
 
                 {/* BMI CATEGORY TABLE */}
                 <div className="bmi-range-table">
@@ -664,158 +784,27 @@ function App() {
 
         {/* ================= BERANDA ================= */}
         {activeMenu === "Beranda" && (
-          <section className="subpage-section">
-            <div className="hero-header">
-              <div className="standard-badge">
-                <span className="standard-dot" />
-                <span>X TEAM PERFORMANCE DASHBOARD</span>
-              </div>
-              <h1 className="hero-title">Ringkasan Performa &amp; Biometrik</h1>
-              <p className="hero-subtitle">
-                Pantau perkembangan komposisi tubuh, indeks massa tubuh terakhir,
-                dan akses cepat menuju program latihan X Team Gym.
-              </p>
-            </div>
-
-            <div className="beranda-stats-grid">
-              <div className="biometric-card stat-box">
-                <span className="input-mode-label">BERAT BADAN TERAKHIR</span>
-                <div className="stat-big-val">
-                  {latestMeasurement ? latestMeasurement.weight : 70}{" "}
-                  <small>kg</small>
-                </div>
-                <p className="stat-sub">Target komposisi atletik</p>
-              </div>
-
-              <div className="biometric-card stat-box">
-                <span className="input-mode-label">INDEKS MASSA TUBUH</span>
-                <div className="stat-big-val">
-                  {latestMeasurement ? latestMeasurement.bmi : "22,9"}{" "}
-                  <small>kg/m²</small>
-                </div>
-                <p className="stat-sub">
-                  Kategori:{" "}
-                  <strong>
-                    {latestMeasurement ? latestMeasurement.category : "Normal"}
-                  </strong>
-                </p>
-              </div>
-
-              <div className="biometric-card stat-box">
-                <span className="input-mode-label">TINGGI BADAN</span>
-                <div className="stat-big-val">
-                  {latestMeasurement ? latestMeasurement.height : 175}{" "}
-                  <small>cm</small>
-                </div>
-                <p className="stat-sub">Parameter biometrik aktif</p>
-              </div>
-            </div>
-
-            <div className="subpage-cta-row">
-              <button
-                type="button"
-                className="btn-calculate"
-                style={{ maxWidth: "280px" }}
-                onClick={() => setActiveMenu("Kalkulator IMT")}
-              >
-                <span>Buka Kalkulator IMT →</span>
-              </button>
-            </div>
-          </section>
+          <BerandaPage
+            latestMeasurement={latestMeasurement}
+            onNavigateCalculator={() => setActiveMenu("Kalkulator IMT")}
+          />
         )}
 
         {/* ================= PEMANTAUAN ================= */}
         {activeMenu === "Pemantauan" && (
-          <section className="subpage-section">
-            <div className="hero-header">
-              <div className="standard-badge">
-                <span className="standard-dot" />
-                <span>RIWAYAT &amp; PEMANTAUAN</span>
-              </div>
-              <h1 className="hero-title">Pemantauan Riwayat IMT</h1>
-              <p className="hero-subtitle">
-                Catatan hasil pengukuran biometrik yang telah Anda simpan.
-              </p>
-            </div>
-
-            <div className="biometric-card">
-              <div className="biometric-card-header">
-                <div className="biometric-title-group">
-                  <span className="step-number">▤</span>
-                  <h2>Log Pengukuran Member</h2>
-                </div>
-                <span className="input-mode-label">
-                  {savedMeasurements.length} CATATAN
-                </span>
-              </div>
-              <div className="card-divider" />
-
-              <div className="history-table">
-                <div className="history-row history-header">
-                  <span>Tanggal</span>
-                  <span>Tinggi</span>
-                  <span>Berat</span>
-                  <span>Usia / Gender</span>
-                  <span>IMT</span>
-                  <span>Status</span>
-                </div>
-                {savedMeasurements.map((item) => (
-                  <div className="history-row" key={item.id}>
-                    <span>{item.date}</span>
-                    <span>{item.height} cm</span>
-                    <span>{item.weight} kg</span>
-                    <span>
-                      {item.age} thn · {item.gender}
-                    </span>
-                    <strong>{item.bmi} kg/m²</strong>
-                    <span className="history-badge">{item.category}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
+          <PemantauanPage
+            measurements={savedMeasurements}
+            onAddMeasurement={(entry) =>
+              setSavedMeasurements((prev) => [entry, ...prev])
+            }
+            onDeleteMeasurement={(id) =>
+              setSavedMeasurements((prev) => prev.filter((item) => item.id !== id))
+            }
+          />
         )}
 
         {/* ================= PANDUAN AKTIVITAS ================= */}
-        {activeMenu === "Panduan Aktivitas" && (
-          <section className="subpage-section">
-            <div className="hero-header">
-              <div className="standard-badge">
-                <span className="standard-dot" />
-                <span>PROGRAM LATIHAN X TEAM</span>
-              </div>
-              <h1 className="hero-title">Panduan Aktivitas Fisik</h1>
-              <p className="hero-subtitle">
-                Rekomendasi porsi latihan kekuatan dan kardio berdasarkan
-                kategori Indeks Massa Tubuh Anda.
-              </p>
-            </div>
-
-            <div className="beranda-stats-grid">
-              <div className="biometric-card">
-                <h3>Strength &amp; Hypertrophy</h3>
-                <p className="stat-sub" style={{ marginTop: "10px" }}>
-                  Latihan beban progresif 3–4x seminggu untuk menjaga massa otot
-                  bebas lemak dan meningkatkan metabolisme basal.
-                </p>
-              </div>
-              <div className="biometric-card">
-                <h3>Conditioning &amp; Cardio</h3>
-                <p className="stat-sub" style={{ marginTop: "10px" }}>
-                  Kombinasi Zone 2 Endurance dan HIIT 150 menit per minggu untuk
-                  kesehatan kardiovaskular dan pembakaran lemak optimal.
-                </p>
-              </div>
-              <div className="biometric-card">
-                <h3>Mobility &amp; Recovery</h3>
-                <p className="stat-sub" style={{ marginTop: "10px" }}>
-                  Peregangan dinamis, pemulihan aktif, dan tidur berkualitas 7–8
-                  jam per malam untuk performa atletik berkelanjutan.
-                </p>
-              </div>
-            </div>
-          </section>
-        )}
+        {activeMenu === "Panduan Aktivitas" && <PanduanPage />}
 
         {/* ================= EDUKASI ================= */}
         {activeMenu === "Edukasi" && (
